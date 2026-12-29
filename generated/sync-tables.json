@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "tables": [
     {
       "name": "muscle_groups",
@@ -682,5 +683,6 @@
       "owner": "user_id",
       "position": 22
     }
-  ]
+  ],
+  "hash": "ed2376171256dd4f86e83c2479c5faa786d78de6ec917933ad17a4fbb3aa3929"
 }
