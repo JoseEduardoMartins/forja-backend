@@ -8,7 +8,8 @@ import { coverageMarkdown, coverageReport } from '../catalog/coverage.ts';
 import { loadCatalog, toPublished } from '../catalog/index.ts';
 import { seedSql } from '../catalog/seed-sql.ts';
 import { controlCases } from '../contracts/controls-cases.ts';
-import { controlCasesPsql } from '../contracts/controls-sql.ts';
+import { controlCasesPsql, syncTablesPsql } from '../contracts/sql.ts';
+import { syncTables } from '../contracts/sync-tables.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -21,6 +22,8 @@ export function buildOutputs(): Record<string, string> {
     'supabase/seed/010_catalog.generated.sql': seedSql(published),
     'generated/controls-cases.json': `${JSON.stringify({ cases: controlCases }, null, 2)}\n`,
     'supabase/tests/support/controls-cases.generated.psql': controlCasesPsql(controlCases),
+    'generated/sync-tables.json': `${JSON.stringify({ tables: syncTables }, null, 2)}\n`,
+    'supabase/tests/support/sync-tables.generated.psql': syncTablesPsql(syncTables),
     'generated/coverage.json': `${JSON.stringify({ version: catalog.version, templates: report }, null, 2)}\n`,
     'generated/coverage-report.md': coverageMarkdown(catalog, report),
   };

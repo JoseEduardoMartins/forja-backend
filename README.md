@@ -6,14 +6,14 @@ o app fala direto com o Supabase usando só a chave pública, e a segurança fic
 
 O aplicativo fica em [`forja-frontend`](https://github.com/JoseEduardoMartins/forja-frontend).
 
-> **Estado:** Fase 2 em andamento — catálogo, schema, RLS, seed e testes pgTAP prontos. As funções de
-> sincronização (`sync_push` e `sync_pull`) chegam na parte 2c.
+> **Estado:** Fase 2 em andamento — catálogo, schema, RLS, seed, sincronização (`sync_push` e
+> `sync_pull`) e testes pgTAP prontos. O SQLite do app chega na parte 2d.
 
 ## Estrutura
 
 ```text
 catalog/          # fonte única do catálogo de exercícios (TypeScript + Zod)
-contracts/        # casos compartilhados com o app (tabela dos controles, CTL-08)
+contracts/        # contratos com o app: casos dos controles (CTL-08) e tabelas sincronizadas
 generated/        # arquivos gerados do catálogo e dos casos (versionados)
 scripts/          # gerador do catálogo
 supabase/
@@ -38,6 +38,8 @@ As migrações em `supabase/migrations/` criam, em ordem:
 5. `execution`: sessões, exercícios da sessão (com cópia da prescrição), séries e sugestões.
 6. `rls`: RLS e permissões de todas as tabelas.
 7. `account`: `delete_my_account()`, que exclui a conta de quem chama.
+8. `sync_push`: lista fixa de tabelas sincronizadas, `processed_mutations` e a RPC de envio.
+9. `sync_pull`: a RPC de recebimento por páginas.
 
 Regras que valem para todas as tabelas do usuário:
 
@@ -71,6 +73,45 @@ npm run db:stop
 
 Portas padrão: API em `54321`, Postgres em `54322`, Studio em `54323`.
 
+## Sincronização
+
+O app nunca lê nem grava tabelas diretamente: só chama estas duas funções, que rodam como quem
+chama (RLS vale para tudo). As tabelas e colunas permitidas estão em
+[`contracts/sync-tables.ts`](contracts/sync-tables.ts), que gera `generated/sync-tables.json` para o
+SQLite do app; um teste confere que o banco tem exatamente essa lista.
+
+**`sync_push(mutations)`** aplica um lote de até 500 itens, em ordem:
+
+```json
+[
+  {
+    "mutation_id": "uuid",
+    "table_name": "workouts",
+    "operation": "upsert",
+    "payload": { "id": "…" }
+  }
+]
+```
+
+- `upsert` grava as colunas enviadas; `delete` só preenche `deleted_at`.
+- `user_id`, `updated_at` e o dono do exercício enviados são ignorados. Coluna ou tabela fora da
+  lista recusa o item.
+- Cada item volta com um status:
+  - `applied`: aplicado.
+  - `duplicate`: esse `mutation_id` já tinha sido aplicado (`processed_mutations`). Trate como
+    confirmado.
+  - `superseded`: a linha foi excluída e a exclusão vence. Trate como confirmado e receba de novo.
+  - `rejected`: erro de validação, com `code` (SQLSTATE) e `message`. O app marca como bloqueado; os
+    outros itens do lote seguem.
+  - `retry`: falha passageira do banco. O app tenta de novo depois.
+- Ativar um plano arquiva os outros, e definir um ambiente padrão desmarca o anterior, na mesma
+  transação: o último recebido vence.
+
+**`sync_pull(table_name, after_updated_at, after_key, page_size)`** devolve
+`{ rows, has_more, next }`, em ordem de `(updated_at, chave)`, até 500 linhas. Para a próxima página,
+passe `next.updated_at` e `next.key`. Guarde `updated_at` como texto: ele tem microssegundos, que um
+`Date` do JavaScript perderia. Voltar 5 minutos no cursor a cada ciclo é papel do app.
+
 ## Catálogo de exercícios
 
 A fonte única do catálogo fica em [`catalog/`](catalog/), em TypeScript, validada com Zod:
@@ -91,6 +132,8 @@ O comando gera:
   nenhuma linha; exercício que sai da fonte é desativado, não apagado.
 - `controls-cases.json` e `supabase/tests/support/controls-cases.generated.psql`: a tabela única de
   casos dos controles, de `contracts/controls-cases.ts`, usada pelo Postgres e pelo SQLite do app.
+- `sync-tables.json` e `supabase/tests/support/sync-tables.generated.psql`: a lista de tabelas e
+  colunas sincronizadas, de `contracts/sync-tables.ts`.
 
 Os modelos de ambiente ficam só no `catalog.json`: são pontos de partida da tela de cadastro, que
 funciona offline, e não uma tabela do banco.
