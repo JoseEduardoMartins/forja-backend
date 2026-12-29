@@ -1,0 +1,7 @@
+node_modules
+package-lock.json
+supabase/.temp
+supabase/seed/*.generated.sql
+docs/0*-prompt-*.md
+supabase/config.jsonc
+generated

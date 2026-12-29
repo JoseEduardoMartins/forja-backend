@@ -2,7 +2,7 @@
   "name": "forja-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Banco do Forja: migrações, RLS, seed e testes (Supabase).",
+  "description": "Banco do Forja: migra\u00e7\u00f5es, RLS, seed e testes (Supabase).",
   "scripts": {
     "db:start": "supabase start",
     "db:stop": "supabase stop",
@@ -11,12 +11,24 @@
     "db:test": "supabase test db",
     "db:diff": "supabase db diff",
     "db:new": "supabase migration new",
-    "test": "node --test \"tests/**/*.test.mjs\"",
+    "test": "node --import tsx --test \"tests/**/*.test.mjs\" \"catalog/**/*.test.ts\"",
     "test:secrets": "node --test tests/secrets.test.mjs",
     "test:db": "supabase test db",
-    "test:all": "npm test && npm run test:db"
+    "test:all": "npm test && npm run test:db",
+    "test:catalog": "node --import tsx --test \"catalog/**/*.test.ts\"",
+    "catalog:build": "tsx scripts/build-catalog.ts",
+    "typecheck": "tsc",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run format:check && npm test"
   },
   "devDependencies": {
-    "supabase": "^3.8.0"
-  }
+    "@types/node": "^22.20.8",
+    "prettier": "^3.10.3",
+    "supabase": "^3.8.0",
+    "tsx": "^4.23.16",
+    "typescript": "6.0.3",
+    "zod": "^4.6.7"
+  },
+  "type": "module"
 }
