@@ -226,4 +226,24 @@ begin
 end;
 $$;
 
+
+-- Item de envio para sync_push; o mutation_id é novo, salvo quando informado.
+create function tests.mutation(
+  table_name text, payload jsonb, operation text default 'upsert', mutation_id uuid default gen_random_uuid()
+) returns jsonb
+language sql
+as $$
+  select jsonb_build_object('mutation_id', mutation_id, 'table_name', table_name, 'operation', operation, 'payload', payload)
+$$;
+
+-- Envia um item só e devolve o status (applied, duplicate, superseded, rejected, retry).
+create function tests.push_one(item jsonb) returns text
+language sql
+as $$ select public.sync_push(jsonb_build_array(item)) -> 0 ->> 'status' $$;
+
+-- Como push_one, mas devolve o SQLSTATE do item recusado.
+create function tests.push_code(item jsonb) returns text
+language sql
+as $$ select public.sync_push(jsonb_build_array(item)) -> 0 ->> 'code' $$;
+
 grant execute on all functions in schema tests to anon, authenticated;
