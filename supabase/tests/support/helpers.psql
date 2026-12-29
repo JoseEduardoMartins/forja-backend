@@ -1,0 +1,229 @@
+-- Apoio dos testes pgTAP: usuários fictícios, troca de papel e construtores de dados.
+-- Incluído com \ir no começo de cada teste, dentro da transação que termina em rollback.
+
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+
+-- Cria um usuário fictício em auth.users e devolve o id.
+create function tests.create_user(email text) returns uuid
+language plpgsql
+as $$
+declare
+  uid uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
+  values (uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', email, '', now(), now());
+  return uid;
+end;
+$$;
+
+-- Passa a agir como o usuário (papel authenticated, auth.uid() = uid).
+create function tests.as_user(uid uuid) returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end;
+$$;
+
+create function tests.as_anon() returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  perform set_config('role', 'anon', true);
+end;
+$$;
+
+-- Volta ao dono do banco, que ignora RLS (só para preparar dados).
+create function tests.as_owner() returns void
+language plpgsql
+as $$
+begin
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+
+-- Construtores: rodam como dono do banco e trazem padrões válidos; cada teste muda só o que importa.
+create function tests.exercise_id(slug text) returns uuid
+language sql
+as $$ select id from public.exercises where owner_id is null and exercises.slug = exercise_id.slug $$;
+
+create function tests.make_environment(uid uuid, name text default 'Casa', is_default boolean default false)
+returns uuid
+language sql
+as $$
+  insert into public.training_environments (user_id, name, type, is_default)
+  values (uid, name, 'home', is_default) returning id
+$$;
+
+create function tests.make_plan(uid uuid, status text default 'active') returns uuid
+language sql
+as $$
+  insert into public.workout_plans (user_id, name, status, source)
+  values (uid, 'Plano', status, 'manual') returning id
+$$;
+
+create function tests.make_workout(uid uuid, plan uuid, environment uuid default null) returns uuid
+language sql
+as $$
+  insert into public.workouts (user_id, plan_id, name, position, environment_id)
+  values (uid, plan, 'Treino A', 0, environment) returning id
+$$;
+
+-- Prescrição padrão: só repetições, 3 × 8–12 (o resto vem de overrides).
+create function tests.make_workout_exercise(
+  uid uuid, workout uuid, slug text default 'push-up', overrides jsonb default '{}'
+) returns uuid
+language plpgsql
+as $$
+declare
+  rec public.workout_exercises;
+  new_id uuid;
+begin
+  rec := jsonb_populate_record(
+    null::public.workout_exercises,
+    jsonb_build_object(
+      'id', gen_random_uuid(), 'user_id', uid, 'workout_id', workout, 'exercise_id', tests.exercise_id(slug),
+      'position', 0, 'sets', 3, 'tracks_reps', true, 'tracks_time', false, 'tracks_load', false,
+      'reps_min', 8, 'reps_max', 12, 'rest_s', 60, 'is_locked', false
+    ) || overrides
+  );
+  insert into public.workout_exercises select rec.* returning id into new_id;
+  return new_id;
+end;
+$$;
+
+create function tests.make_session(uid uuid, workout uuid default null, status text default 'in_progress')
+returns uuid
+language sql
+as $$
+  insert into public.workout_sessions (user_id, workout_id, workout_name_snapshot, status, started_at, finished_at)
+  values (uid, workout, 'Treino A', status, now() - interval '1 hour',
+    case when status = 'in_progress' then null else now() end)
+  returning id
+$$;
+
+create function tests.reps_snapshot() returns jsonb
+language sql
+as $$
+  select jsonb_build_object(
+    'sets', 3, 'tracks_reps', true, 'tracks_time', false, 'tracks_load', false, 'load_mode', null,
+    'reps_min', 8, 'reps_max', 12, 'duration_min_s', null, 'duration_max_s', null,
+    'target_load_kg', null, 'rest_s', 60
+  )
+$$;
+
+create function tests.make_session_exercise(
+  uid uuid, session uuid, slug text default 'push-up', workout_exercise uuid default null,
+  snapshot jsonb default null
+) returns uuid
+language sql
+as $$
+  insert into public.session_exercises (
+    user_id, session_id, exercise_id, workout_exercise_id, exercise_name_snapshot, position, prescription_snapshot
+  )
+  values (uid, session, tests.exercise_id(slug), workout_exercise, 'Flexão', 0,
+    coalesce(snapshot, tests.reps_snapshot()))
+  returning id
+$$;
+
+create function tests.make_set(
+  uid uuid, session_exercise uuid, reps int default 10, duration int default null, load numeric default null
+) returns uuid
+language sql
+as $$
+  insert into public.session_sets (user_id, session_exercise_id, set_number, reps, duration_s, load_kg, completed_at)
+  values (uid, session_exercise, 1, reps, duration, load, now())
+  returning id
+$$;
+
+
+-- Roda o comando e desfaz tudo; devolve null se ele teria funcionado ou o SQLSTATE do erro.
+create function tests.sqlstate_of(command text) returns text
+language plpgsql
+as $$
+begin
+  execute command;
+  raise exception using errcode = 'TSTOK';
+exception when others then
+  return case when sqlstate = 'TSTOK' then null else sqlstate end;
+end;
+$$;
+
+-- Quantas linhas o comando afetaria (desfeito no fim).
+create function tests.rows_affected(command text) returns int
+language plpgsql
+as $$
+declare
+  n int;
+begin
+  execute command;
+  get diagnostics n = row_count;
+  raise exception using errcode = 'TSTOK', message = n::text;
+exception when sqlstate 'TSTOK' then
+  return sqlerrm::int;
+end;
+$$;
+
+-- Tabelas com dados do usuário (todas têm user_id).
+create function tests.user_tables() returns text[]
+language sql
+as $$
+  select array[
+    'profiles', 'body_measurements', 'training_preferences', 'health_screenings', 'user_limitations',
+    'user_exercise_preferences', 'training_environments', 'environment_equipment',
+    'workout_plans', 'workouts', 'workout_exercises',
+    'workout_sessions', 'session_exercises', 'session_sets', 'progression_suggestions'
+  ]
+$$;
+
+-- Uma linha em cada tabela do usuário, mais um exercício próprio com músculo e equipamento.
+create function tests.populate_user(uid uuid) returns void
+language plpgsql
+as $$
+declare
+  env uuid;
+  plan uuid;
+  workout uuid;
+  we uuid;
+  session uuid;
+  se uuid;
+  own uuid := gen_random_uuid();
+begin
+  insert into public.profiles (user_id, name, birth_date, height_cm, experience_level)
+  values (uid, 'Pessoa de teste', '1990-01-01', 170, 'beginner');
+  insert into public.body_measurements (user_id, weight_kg, measured_at) values (uid, 70, now());
+  insert into public.training_preferences (user_id, goal, days_per_week, session_minutes)
+  values (uid, 'general_health', 3, 45);
+  insert into public.health_screenings (user_id, answers, needs_clearance, consent_version, consented_at)
+  values (uid, '{"heart_condition": false}', false, 'v1', now());
+  insert into public.user_limitations (user_id, body_area) values (uid, 'knee');
+  insert into public.user_exercise_preferences (user_id, exercise_id, preference)
+  values (uid, tests.exercise_id('plank'), 'favorite');
+  env := tests.make_environment(uid, 'Casa', true);
+  insert into public.environment_equipment (environment_id, equipment_id, user_id, quantity)
+  values (env, (select id from public.equipment where slug = 'dumbbells'), uid, 2);
+  plan := tests.make_plan(uid);
+  workout := tests.make_workout(uid, plan, env);
+  we := tests.make_workout_exercise(uid, workout);
+  session := tests.make_session(uid, workout, 'completed');
+  se := tests.make_session_exercise(uid, session, 'push-up', we);
+  perform tests.make_set(uid, se);
+  insert into public.progression_suggestions (
+    user_id, workout_exercise_id, session_exercise_id, action, variable, current_value, suggested_value,
+    reason_code, algorithm_version
+  ) values (uid, we, se, 'increase', 'reps', 12, 14, 'all_sets_at_max', '1');
+  insert into public.exercises (id, owner_id, name, movement_pattern, difficulty, impact, tracks_reps, tracks_time, tracks_load)
+  values (own, uid, 'Exercício próprio', 'core', 1, 'low', true, false, false);
+  insert into public.exercise_muscles (exercise_id, muscle_group_id, role)
+  values (own, (select id from public.muscle_groups where slug = 'abs'), 'primary');
+  insert into public.exercise_equipment (exercise_id, option_group, equipment_id)
+  values (own, 1, (select id from public.equipment where slug = 'mat'));
+  insert into public.exercise_contraindications (exercise_id, body_area) values (own, 'neck');
+end;
+$$;
+
+grant execute on all functions in schema tests to anon, authenticated;
