@@ -37,6 +37,21 @@ npm run db:stop
 
 Portas padrão: API em `54321`, Postgres em `54322`, Studio em `54323`.
 
+## Testes
+
+A matriz de regras e testes está em [`docs/test-matrix.md`](docs/test-matrix.md) (cópia; a
+principal fica no `forja-frontend`). Cada teste traz o código da regra no nome.
+
+| Comando                | O que roda                                                     |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm test`             | Testes sem banco (`node --test`): segredos e, depois, catálogo |
+| `npm run test:secrets` | Só a varredura de chave de serviço (SEG-07)                    |
+| `npm run test:db`      | Testes pgTAP em `supabase/tests/` (precisa de `db:start`)      |
+| `npm run test:all`     | Tudo acima                                                     |
+
+O CI roda `npm test` a cada PR. O job com Supabase local e pgTAP entra na Fase 2, junto com os
+primeiros testes de banco.
+
 ## Variáveis do app
 
 Copie de `npm run db:status` para o `.env.local` do `forja-frontend`:
