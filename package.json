@@ -1,0 +1,18 @@
+{
+  "name": "forja-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Banco do Forja: migrações, RLS, seed e testes (Supabase).",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:diff": "supabase db diff",
+    "db:new": "supabase migration new"
+  },
+  "devDependencies": {
+    "supabase": "^3.8.0"
+  }
+}
