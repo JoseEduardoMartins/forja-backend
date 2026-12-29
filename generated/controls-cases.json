@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "cases": [
     {
       "rule": "CTL-01",
@@ -630,5 +631,6 @@
         "target_load_kg": null
       }
     }
-  ]
+  ],
+  "hash": "18c555defe64dcc6542adcad58261128166d067b477fee113d5adb51e7c3877d"
 }
