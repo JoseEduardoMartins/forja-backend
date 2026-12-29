@@ -6,14 +6,21 @@ import { fileURLToPath } from 'node:url';
 
 import { coverageMarkdown, coverageReport } from '../catalog/coverage.ts';
 import { loadCatalog, toPublished } from '../catalog/index.ts';
+import { seedSql } from '../catalog/seed-sql.ts';
+import { controlCases } from '../contracts/controls-cases.ts';
+import { controlCasesPsql } from '../contracts/controls-sql.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export function buildOutputs(): Record<string, string> {
   const catalog = loadCatalog();
   const report = coverageReport(catalog);
+  const published = toPublished(catalog);
   return {
-    'generated/catalog.json': `${JSON.stringify(toPublished(catalog), null, 2)}\n`,
+    'generated/catalog.json': `${JSON.stringify(published, null, 2)}\n`,
+    'supabase/seed/010_catalog.generated.sql': seedSql(published),
+    'generated/controls-cases.json': `${JSON.stringify({ cases: controlCases }, null, 2)}\n`,
+    'supabase/tests/support/controls-cases.generated.psql': controlCasesPsql(controlCases),
     'generated/coverage.json': `${JSON.stringify({ version: catalog.version, templates: report }, null, 2)}\n`,
     'generated/coverage-report.md': coverageMarkdown(catalog, report),
   };

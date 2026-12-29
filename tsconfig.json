@@ -16,5 +16,11 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["catalog/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "tests/**/*.mjs"]
+  "include": [
+    "catalog/**/*.ts",
+    "contracts/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.mjs"
+  ]
 }
