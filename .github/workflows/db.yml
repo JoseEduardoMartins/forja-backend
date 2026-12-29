@@ -1,0 +1,40 @@
+name: Banco
+
+# pgTAP com o Supabase local: em PRs que mudam o banco, o catálogo ou a sincronização,
+# e sempre na branch principal (seção 8 do prompt de testes).
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'catalog/**'
+      - 'contracts/**'
+      - 'scripts/build-catalog.ts'
+      - '.github/workflows/db.yml'
+  push:
+    branches: [main]
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    name: Migrações do zero, seed e pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Seed e casos gerados estão atualizados
+        run: npm run catalog:build -- --check
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Sobe só o Postgres, aplica as migrações do zero e o seed
+        run: supabase db start
+      - name: Testes pgTAP
+        run: supabase test db

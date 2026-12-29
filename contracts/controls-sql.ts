@@ -1,0 +1,19 @@
+import type { ControlCase } from './controls-cases.ts';
+
+const sqlText = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+/** Inclusão psql com a tabela de casos, usada pelo teste pgTAP de controles. */
+export function controlCasesPsql(cases: ControlCase[]): string {
+  const rows = cases
+    .map(
+      (c, i) =>
+        `  (${i + 1}, ${sqlText(c.rule)}, ${sqlText(c.description)}, ${c.valid}, ${sqlText(JSON.stringify(c.row))}::jsonb)`,
+    )
+    .join(',\n');
+  return `-- Gerado por \`npm run catalog:build\` a partir de contracts/controls-cases.ts. Não edite à mão.
+create table tests.control_cases (n int primary key, rule text, description text, valid boolean, row_data jsonb);
+insert into tests.control_cases values
+${rows};
+grant select on tests.control_cases to authenticated;
+`;
+}
