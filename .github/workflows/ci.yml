@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    name: Testes sem banco
+    name: Tipos, formatação e testes sem banco
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,5 +21,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Testes (SEG-07 e, a partir da Fase 2, catálogo)
+      - name: Tipos
+        run: npm run typecheck
+      - name: Formatação
+        run: npm run format:check
+      - name: Testes (catálogo e chave de serviço)
         run: npm test
