@@ -214,8 +214,8 @@ begin
   perform tests.make_set(uid, se);
   insert into public.progression_suggestions (
     user_id, workout_exercise_id, session_exercise_id, action, variable, current_value, suggested_value,
-    reason_code, algorithm_version
-  ) values (uid, we, se, 'increase', 'reps', 12, 14, 'all_sets_at_max', '1');
+    reason_code, message, algorithm_version
+  ) values (uid, we, se, 'increase', 'reps', 12, 14, 'all_sets_at_max', 'Tente 12–14 repetições no próximo treino.', '1');
   insert into public.exercises (id, owner_id, name, movement_pattern, difficulty, impact, tracks_reps, tracks_time, tracks_load)
   values (own, uid, 'Exercício próprio', 'core', 1, 'low', true, false, false);
   insert into public.exercise_muscles (exercise_id, muscle_group_id, role)

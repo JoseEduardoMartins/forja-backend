@@ -284,6 +284,7 @@ export const syncTables: SyncTable[] = [
       'suggested_value',
       'suggested_exercise_id',
       'reason_code',
+      'message',
       'status',
       'algorithm_version',
       ...ts,

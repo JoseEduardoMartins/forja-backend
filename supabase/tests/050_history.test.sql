@@ -1,7 +1,7 @@
 -- Histórico imutável (decisão 6 do original) e exercícios com histórico.
 begin;
 \ir support/helpers.psql
-select plan(11);
+select plan(13);
 select tests.create_user('a@example.test') as a \gset
 select tests.make_plan(:'a') as plan \gset
 select tests.make_workout(:'a', :'plan') as workout \gset
@@ -49,12 +49,23 @@ select tests.make_plan(:'a') as plan2 \gset
 select tests.make_workout(:'a', :'plan2') as workout2 \gset
 select tests.make_workout_exercise(:'a', :'workout2') as we2 \gset
 update public.session_exercises set workout_exercise_id = :'we2' where id = :'se';
-insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, algorithm_version)
-values (:'a', :'we2', :'se', 'maintain', 'approach_max', '1');
+insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, message, algorithm_version)
+values (:'a', :'we2', :'se', 'maintain', 'approach_max', 'Mantenha.', '1');
+select is(tests.sqlstate_of(format(
+  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, message, algorithm_version)
+    values (%L, %L, %L, 'maintain', 'approach_max', 'Mantenha.', '1')$$, :'a', :'we2', :'se')),
+  '23505', 'PRO-46: uma segunda sugestão para o mesmo exercício da sessão é recusada');
+
+-- PRO-41: toda sugestão guarda o texto do motivo.
+select tests.make_session_exercise(:'a', :'session', 'push-up', :'we2') as se2 \gset
 select is(tests.sqlstate_of(format(
   $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, algorithm_version)
-    values (%L, %L, %L, 'maintain', 'approach_max', '1')$$, :'a', :'we2', :'se')),
-  '23505', 'PRO-46: uma segunda sugestão para o mesmo exercício da sessão é recusada');
+    values (%L, %L, %L, 'maintain', 'within_range', '1')$$, :'a', :'we2', :'se2')),
+  '23502', 'PRO-41: sugestão sem o texto do motivo é recusada');
+select is(tests.sqlstate_of(format(
+  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, message, algorithm_version)
+    values (%L, %L, %L, 'maintain', 'within_range', '', '1')$$, :'a', :'we2', :'se2')),
+  '23514', 'PRO-41: sugestão com o texto vazio é recusada');
 
 select * from finish();
 rollback;
