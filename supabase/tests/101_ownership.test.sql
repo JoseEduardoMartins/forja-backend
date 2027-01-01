@@ -40,8 +40,8 @@ select is(tests.sqlstate_of(format('update public.session_exercises set workout_
 select is(tests.sqlstate_of(format('select tests.make_set(%L, %L)', :'b', :'a_se')),
   '23503', 'SEG-03: série de B não entra na sessão de A');
 select is(tests.sqlstate_of(format(
-  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, algorithm_version)
-    values (%L, %L, %L, 'maintain', 'x', '1')$$, :'b', :'a_we', :'b_se')),
+  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, reason_code, message, algorithm_version)
+    values (%L, %L, %L, 'maintain', 'x', 'Mantenha.', '1')$$, :'b', :'a_we', :'b_se')),
   '23503', 'SEG-03: sugestão de B não aponta para o treino de A');
 
 -- Exercício próprio de A não pode ser usado por B.
@@ -53,8 +53,8 @@ select is(tests.sqlstate_of(format(
   $$insert into public.user_exercise_preferences (user_id, exercise_id, preference) values (%L, %L, 'favorite')$$, :'b', :'a_exercise')),
   '42501', 'SEG-03: B não favorita o exercício próprio de A');
 select is(tests.sqlstate_of(format(
-  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, suggested_exercise_id, reason_code, algorithm_version)
-    values (%L, %L, %L, 'harder_variation', %L, 'x', '1')$$, :'b', :'b_we', :'b_se', :'a_exercise')),
+  $$insert into public.progression_suggestions (user_id, workout_exercise_id, session_exercise_id, action, suggested_exercise_id, reason_code, message, algorithm_version)
+    values (%L, %L, %L, 'harder_variation', %L, 'x', 'Tente.', '1')$$, :'b', :'b_we', :'b_se', :'a_exercise')),
   '42501', 'SEG-03: sugestão de B não indica o exercício próprio de A');
 
 select * from finish();
