@@ -19,11 +19,14 @@ concurrency:
 
 jobs:
   pgtap:
-    name: Migrações do zero, seed e pgTAP
+    name: Migrações do zero e da versão anterior, seed e pgTAP
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Histórico inteiro: o teste de atualização lê a versão anterior pelo git.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -38,3 +41,7 @@ jobs:
         run: supabase db start
       - name: Testes pgTAP
         run: supabase test db
+      - name: Cliente do Postgres
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Atualização da versão anterior com dados (SEG-09)
+        run: npm run test:upgrade

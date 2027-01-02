@@ -1,0 +1,5 @@
+# Commit da versão anterior publicada: o teste de atualização (npm run test:upgrade) cria o banco
+# com as migrações dela, grava dados com os construtores dela e aplica as migrações novas.
+# Troque a cada publicação pelo commit publicado. Até a primeira publicação, é o último commit
+# antes da migração mais nova (20270101000100_suggestion_message), decisão 167.
+d93e98afde7ea701d12fc4a39f78bf1ffe982d6d
