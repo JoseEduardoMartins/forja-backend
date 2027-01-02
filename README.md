@@ -161,12 +161,31 @@ principal fica no `forja-frontend`). Cada teste traz o código da regra no nome.
 | `npm run test:secrets`             | Só a varredura de chave de serviço (SEG-07)                 |
 | `npm run typecheck`                | Tipos (`tsc`)                                               |
 | `npm run test:db`                  | Testes pgTAP em `supabase/tests/` (precisa de `db:start`)   |
+| `npm run test:upgrade`             | Atualização da versão anterior com dados (SEG-09, abaixo)   |
 | `npm run catalog:build -- --check` | Confere se seed, catálogo e casos gerados estão atualizados |
 | `npm run test:all`                 | Tudo acima                                                  |
 
 O CI roda tipos, formatação e `npm test` a cada PR. O workflow `Banco` sobe só o Postgres do
-Supabase local, aplica as migrações do zero e o seed e roda o pgTAP, em PRs que mudam `supabase/`,
-`catalog/` ou `contracts/` e sempre na branch principal.
+Supabase local, aplica as migrações do zero e o seed, roda o pgTAP e a atualização com dados, em
+PRs que mudam `supabase/`, `catalog/` ou `contracts/` e sempre na branch principal.
+
+### Atualização com dados (SEG-09)
+
+`npm run test:upgrade` confere que quem já tem o banco da versão publicada chega à atual sem
+perder nada. A versão anterior é um commit, em `supabase/upgrade/previous-release` (decisão 167):
+
+1. As migrações daquele commit continuam iguais aqui: migração publicada nunca é editada.
+2. O banco **local** é recriado só com elas e com o seed daquele commit.
+3. Os construtores de teste daquele commit gravam dois usuários com uma linha em cada tabela, e
+   `supabase/upgrade/snapshot.sql` tira a foto de todas as linhas.
+4. As migrações novas são aplicadas e `supabase/upgrade/check.sql` (pgTAP) confere: nenhuma linha
+   sumiu nem mudou (o `updated_at`, que é do servidor, só pode avançar, decisão 168), o recebimento
+   devolve tudo e só do dono, e o envio grava numa linha de antes.
+5. No fim, passando ou não, o banco local volta ao estado atual (`db reset`).
+
+O teste apaga os dados do banco local e recusa qualquer banco que não seja desta máquina. Depois de
+cada publicação, troque o commit em `previous-release` pelo publicado (veja
+`docs/publicacao.md`).
 
 Os testes pgTAP rodam cada arquivo numa transação desfeita no fim. Os construtores em
 `supabase/tests/support/helpers.psql` criam usuários fictícios e dados válidos; `tests.as_user()`
