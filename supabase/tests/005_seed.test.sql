@@ -1,4 +1,6 @@
 -- CAT-07: o seed do catálogo é idempotente. Regras: seção 10 do original, decisão 22.
+-- As contagens são só do catálogo global: exercícios próprios de um usuário (de outros testes no
+-- mesmo banco) não são do seed.
 begin;
 \ir support/helpers.psql
 select plan(12);
@@ -9,9 +11,11 @@ select is((select count(*)::int from public.equipment), (private.catalog_release
   'CAT-07: seed carregou todos os equipamentos');
 select is((select count(*)::int from public.exercises where owner_id is null), (private.catalog_release() -> 'counts' ->> 'exercises')::int,
   'CAT-07: seed carregou todos os exercícios globais');
-select is((select count(*)::int from public.exercise_equipment), (private.catalog_release() -> 'counts' ->> 'exercise_equipment')::int,
+select is((select count(*)::int from public.exercise_equipment l join public.exercises e on e.id = l.exercise_id where e.owner_id is null),
+  (private.catalog_release() -> 'counts' ->> 'exercise_equipment')::int,
   'CAT-07: seed carregou todos os requisitos de equipamento');
-select is((select count(*)::int from public.exercise_muscles), (private.catalog_release() -> 'counts' ->> 'exercise_muscles')::int,
+select is((select count(*)::int from public.exercise_muscles l join public.exercises e on e.id = l.exercise_id where e.owner_id is null),
+  (private.catalog_release() -> 'counts' ->> 'exercise_muscles')::int,
   'CAT-07: seed carregou todos os músculos dos exercícios');
 
 -- Dentro da transação now() é fixo: qualquer linha reescrita pelo seed teria updated_at = now().
@@ -25,7 +29,7 @@ select is(
   ) t where updated_at = now()),
   0,
   'CAT-07: rodar o seed de novo não reescreve nenhuma linha');
-select is((select count(*)::int from public.exercises), (private.catalog_release() -> 'counts' ->> 'exercises')::int,
+select is((select count(*)::int from public.exercises where owner_id is null), (private.catalog_release() -> 'counts' ->> 'exercises')::int,
   'CAT-07: rodar o seed de novo não duplica exercícios');
 
 -- Linha alterada à mão volta ao valor da fonte, e só ela é reescrita.
